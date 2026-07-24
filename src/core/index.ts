@@ -1,0 +1,10 @@
+export * from "./models";
+export { oslifeBus } from "./events/bus";
+export { OSLifeProvider, useOSLife } from "./store/context";
+export { useActivityFeed, useLogActivity } from "./activity/hooks";
+export { useLifeScore, useContributeScore } from "./lifescore/hooks";
+export { DEFAULT_LIFE_SCORE_CONFIG } from "./lifescore/config";
+export { useNotifications } from "./notifications/hooks";
+export { useModuleRegistry } from "./modules/hooks";
+export { listModules, getModule } from "./modules/registry";
+export type { ModuleDescriptor } from "./modules/descriptor";
