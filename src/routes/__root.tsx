@@ -14,6 +14,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { I18nProvider } from "../i18n";
 import { ProfileProvider, useProfile } from "../modules/profile/context";
 import { AppShell } from "../components/layout/AppShell";
+import { OSLifeProvider } from "../core/store/context";
 
 function NotFoundComponent() {
   return (
@@ -142,7 +143,9 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <ProfileProvider>
-        <LocalizedShell />
+        <OSLifeProvider>
+          <LocalizedShell />
+        </OSLifeProvider>
       </ProfileProvider>
     </QueryClientProvider>
   );

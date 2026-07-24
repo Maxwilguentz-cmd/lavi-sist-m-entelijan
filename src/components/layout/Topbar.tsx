@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useProfile } from "@/modules/profile/context";
 import { useLang, useT } from "@/i18n";
 import { useHydrated } from "@/lib/hydrated";
+import { useNotifications } from "@/core/notifications/hooks";
 
 function formatDate(d: Date, lang: string) {
   try {
@@ -20,6 +21,7 @@ export function Topbar() {
   const lang = useLang();
   const t = useT();
   const hydrated = useHydrated();
+  const { unreadCount } = useNotifications();
   const [now, setNow] = useState<Date | null>(null);
 
   useEffect(() => {
@@ -55,6 +57,11 @@ export function Topbar() {
           aria-label="Notifications"
         >
           <Bell className="h-4 w-4" />
+          {unreadCount > 0 && (
+            <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-medium grid place-items-center">
+              {unreadCount > 9 ? "9+" : unreadCount}
+            </span>
+          )}
         </button>
         <div className="flex items-center gap-2 rounded-full border border-border bg-surface/60 pl-1 pr-3 py-1">
           <div className="h-7 w-7 rounded-full bg-[image:var(--gradient-primary)] text-primary-foreground font-medium text-xs grid place-items-center overflow-hidden">

@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { Widget, WidgetPlaceholder } from "./Widget";
 import { useT } from "@/i18n";
+import { useActivityFeed } from "@/core/activity/hooks";
 
 export function TasksTodayWidget() {
   const t = useT();
@@ -84,9 +85,29 @@ export function AIBriefingWidget() {
 }
 export function RecentActivityWidget() {
   const t = useT();
+  const activities = useActivityFeed(5);
   return (
     <Widget title={t.lifeCenter.recentActivity} icon={<History />}>
-      <WidgetPlaceholder label={t.lifeCenter.emptyPlaceholder} />
+      {activities.length === 0 ? (
+        <WidgetPlaceholder label={t.lifeCenter.emptyPlaceholder} />
+      ) : (
+        <ul className="space-y-2">
+          {activities.map((a) => (
+            <li
+              key={a.id}
+              className="flex items-start justify-between gap-3 text-xs"
+            >
+              <span className="truncate text-foreground/90">{a.title}</span>
+              <time className="shrink-0 text-muted-foreground">
+                {new Date(a.at).toLocaleTimeString([], {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+              </time>
+            </li>
+          ))}
+        </ul>
+      )}
     </Widget>
   );
 }
