@@ -79,6 +79,6 @@ export const ht = {
     setup:
       "Konfigire pwofil ou nan Paramèt pou eksperyans lan pèsonalize.",
   },
-} as const;
+};
 
 export type Dictionary = typeof ht;
