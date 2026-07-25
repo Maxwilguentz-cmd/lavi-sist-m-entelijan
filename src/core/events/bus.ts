@@ -6,11 +6,40 @@ import type { ActivityEvent } from "../models/activity";
 import type { Notification } from "../models/notification";
 import type { LifeScoreContribution } from "../models/lifescore";
 
+export type TaskBusPayload = {
+  id: string;
+  title: string;
+  status: string;
+  priority?: string;
+  dueDate?: string | null;
+  goalId?: string | null;
+  projectId?: string | null;
+};
+
+export type HabitBusPayload = {
+  habitId: string;
+  date: string;
+  streak: number;
+  xp: number;
+};
+
+export type GoalBusPayload = {
+  id: string;
+  progress: number;
+};
+
 export type OSLifeEventMap = {
   "activity.logged": ActivityEvent;
   "notification.created": Notification;
   "notification.read": { id: string };
   "score.contributed": LifeScoreContribution;
+  "task.created": TaskBusPayload;
+  "task.updated": TaskBusPayload;
+  "task.deleted": { id: string };
+  "task.completed": TaskBusPayload;
+  "habit.completed": HabitBusPayload;
+  "goal.progress": GoalBusPayload;
+  "goal.completed": GoalBusPayload;
 };
 
 type Handler<T> = (payload: T) => void;
