@@ -1,110 +1,94 @@
-# Phase 1 — OSLIFE Core Engine
+## Phase 1B — Productivity Core
 
-Purpose: build the invisible functional layer that every future module (Tasks, Finance, Habits, etc.) plugs into. No visual redesign. Widget layouts and empty states stay identical; new hooks return empty data today so rendering is unchanged. All persistence goes through the existing repository interface so a Firebase / API adapter can replace `localAdapter` later without touching module code.
+Build four full modules (Tasks, Calendar, Habits, Goals) on top of the existing Core Engine without touching design tokens, shell, or Life Score/activity/notification foundations. Each module gets: extended types → repository (already exists) → domain hooks → UI screen replacing its current `ModulePlaceholder`. Cross-module wiring goes through the Core hooks (`useLogActivity`, `useContributeScore`, `useOSLife`'s `notify`) and `oslifeBus`, so modules stay decoupled.
 
-## Architecture overview
+### Architecture recap (what we reuse, unchanged)
+
+- `src/data/index.ts` factory → all repositories (`tasksRepository`, `habitsRepository`, `habitCompletionsRepository`, `calendarRepository`, `goalsRepository`) already provisioned. Backend-agnostic.
+- `OSLifeProvider` (`src/core/store/context.tsx`) → `logActivity`, `notify`, `contributeScore`. No changes.
+- `oslifeBus` → typed pub/sub for cross-module reactions.
+- Existing UI primitives (`surface-card`, buttons, inputs from shadcn), `ModulePlaceholder` pattern, i18n via `useT`, activity feed widget, Life Score widget.
+
+Each module owns a small React context + hook that wraps its repository (mirroring `profile/context.tsx`), exposes CRUD, and calls the Core hooks on domain events. Modules never import each other's internals — cross-module reactions listen on `oslifeBus`.
+
+### Files to create
+
+Tasks module (`src/modules/tasks/`)
+- `types.ts` — extend: add `category`, `reminderAt`, `checklist: {id,text,done}[]`, `subtaskIds`, `recurrence?: RecurrenceRule`, `templateId?`, replace `Status` with `TaskStatus = "inbox"|"planned"|"in_progress"|"done"|"archived"`.
+- `templates/repository.ts` — `getCollection<TaskTemplate>("module:task-templates")`.
+- `context.tsx` — `TasksProvider` + `useTasks()` hook: state, `create`, `update`, `remove`, `complete`, `uncomplete`, `duplicateFromTemplate`, `spawnNextRecurrence`. On complete → `logActivity({type:"task.completed"})`, `contributeScore({category:"productivity", value: priority→score})`, `oslifeBus.emit("task.completed", task)`.
+- `hooks.ts` — derived selectors: `useTasksFiltered({status, priority, category, tag, search, sort})`, `useTaskStats()` (counts by status, completion rate 7d/30d, streaks).
+- `recurrence.ts` — small helper to compute next occurrence from `RecurrenceRule`.
+
+Calendar module (`src/modules/calendar/`)
+- `types.ts` — extend `CalendarEvent` with `category: "event"|"deadline"|"birthday"|"study"|"appointment"`, `reminderAt`, `sourceModuleId?`, `sourceId?` (for task-deadline mirroring).
+- `context.tsx` — provider + CRUD; on create → activity event.
+- `hooks.ts` — `useEventsInRange(from,to)`, `useEventsForDay(date)`, `useAgenda(limit)`.
+- `bridges/tasksBridge.ts` — subscribes to `oslifeBus` "task.*" events; mirrors task deadlines as read-only calendar entries (`sourceModuleId:"tasks"`). Mounted once from `CalendarProvider`.
+
+Habits module (`src/modules/habits/`)
+- `types.ts` — extend `Habit` with `category`, `reminderAt`, `linkedGoalId?`, `xpPerCompletion`. Add `HabitBadge` type and `xp`/`badges` fields tracked per habit (kept in a new `habitStatsRepository = getCollection<HabitStat>("module:habit-stats")` keyed by habitId).
+- `context.tsx` — provider + CRUD, `toggleCompletion(habitId,date)`. On completion → activity, `contributeScore({category:"discipline"})`, update streaks + XP, award badge thresholds (7/30/100 completions), `oslifeBus.emit("habit.completed", …)`.
+- `hooks.ts` — `useHabitStats(habitId)` (current/longest streak, weekly/monthly rate), `useTodayHabits()`.
+
+Goals module (`src/modules/goals/`)
+- `types.ts` — extend `Goal` with `horizon: "short"|"medium"|"long"`, `priority`, `reminderAt`, `milestones: {id,title,done,dueDate?}[]`, `linkedTaskIds?`, `linkedHabitIds?`.
+- `context.tsx` — provider + CRUD; `updateProgress(id, pct)` logs activity + `contributeScore("goals")`; on 100 → `goal.completed` activity.
+- `hooks.ts` — `useGoalStats()`, `useActiveGoals()`.
+- `bridges/tasksBridge.ts` — subscribes to `oslifeBus` "task.completed"; if the task's `projectId`/`goalId` matches a goal, nudges `progress` and/or ticks a milestone.
+
+Routes (replace each placeholder with a real screen; keep shell + head())
+- `src/routes/tasks.tsx` — list + filters + sort + search + create/edit sheet, subtasks/checklist inline, stats strip.
+- `src/routes/calendar.tsx` — view switcher (day/week/month/agenda), event dialog.
+- `src/routes/habits.tsx` — habit grid with today toggles + streak/XP badges + create/edit dialog.
+- `src/routes/goals.tsx` — goal cards with progress bar, milestone list, edit dialog.
+
+Small UI leaves used across these routes (built from existing shadcn primitives, no new visual patterns)
+- `src/components/modules/PriorityBadge.tsx`, `StatusBadge.tsx`, `ProgressBar.tsx`, `EmptyState.tsx` (thin wrapper reusing `ModulePlaceholder` styling for in-page empties).
+
+Bus event map addition
+- `src/core/events/bus.ts` — extend `OSLifeEventMap` with `"task.completed" | "task.created" | "habit.completed" | "goal.progress" | "goal.completed"` payload types. This is the one Core file we touch; it's the extension seam the engine was designed for.
+
+### Files to modify
+
+- `src/core/events/bus.ts` — add new event keys above.
+- `src/i18n/{ht,en,fr}.ts` — add `tasks`, `calendar`, `habits`, `goals` sub-dictionaries (labels, statuses, priorities, empty states, buttons). Haitian Creole is primary.
+- `src/routes/{tasks,calendar,habits,goals}.tsx` — swap `ModulePlaceholder` for the real screens; keep existing `head()` meta.
+- `src/routes/__root.tsx` — mount `TasksProvider`, `CalendarProvider`, `HabitsProvider`, `GoalsProvider` inside `OSLifeProvider` so their bridges subscribe to the bus at app start. (Order: OSLife → Goals → Habits → Calendar → Tasks so bridges are ready before task events fire.)
+- `src/components/dashboard/PlaceholderWidgets.tsx` — light rewire only for `TasksTodayWidget`, `HabitsWidget`, `GoalsWidget`, `UpcomingWidget` to read from the new hooks. Same markup, same tokens, just real data with an empty fallback. Other widgets untouched.
+- `src/modules/{tasks,habits,goals,calendar}/module.ts` — flip `enabled: true`.
+
+### How each module connects to the Core Engine
 
 ```text
-src/
-├── core/                        (NEW — the engine)
-│   ├── models/                  shared TypeScript types
-│   ├── events/                  typed pub/sub bus
-│   ├── store/                   central React store (context + reducer)
-│   ├── modules/                 module registry + descriptor
-│   ├── activity/                unified activity timeline
-│   ├── lifescore/               category scoring engine
-│   └── notifications/           reminders + alerts + AI suggestions
-├── modules/
-│   ├── profile/                 (existing — untouched)
-│   └── {tasks,calendar,habits,finance,learning,goals,
-│         projects,notes,journal,health,internet}/
-│         └── {types,repository,module}.ts  (stubs only — no UI)
-└── data/                        (existing repository abstraction — reused)
+UI (route screen)
+  │  useTasks() / useHabits() / useGoals() / useCalendar()
+  ▼
+Module context (per module)
+  │  reads/writes ─────────►  moduleRepository (getCollection)
+  │  on domain event ───────►  useLogActivity()      → activities feed
+  │                        ─►  useContributeScore()  → Life Score
+  │                        ─►  useOSLife().notify()  → notification bell
+  │                        ─►  oslifeBus.emit(...)   → other modules
+  ▼
+oslifeBus  ◄── bridges (calendar/tasks, goals/tasks) subscribe here
 ```
 
-## 1. Central state (`src/core/store/`)
+- Tasks ↔ Goals: `goals/bridges/tasksBridge.ts` listens to `task.completed`; if `task.meta.goalId` (or `projectId` mapped to a goal) matches, calls `goalsContext.updateProgress`.
+- Habits ↔ Life Score: `habits/context` calls `contributeScore({category:"discipline", value: streakScore, weight})` on every completion; longer streak → higher value.
+- Calendar ↔ Tasks: `calendar/bridges/tasksBridge.ts` listens to `task.created`/`task.updated`/`task.deleted` and mirrors any task with a `dueDate` as a read-only `CalendarEvent{category:"deadline", sourceModuleId:"tasks", sourceId:task.id}`.
+- All modules → activity feed + notifications: every CRUD action that matters (`complete`, `progress`, `milestone.done`) logs one activity; reminders fire via `notify()`.
 
-- `OSLifeProvider` mounted in `__root.tsx` inside `ProfileProvider`.
-- `useReducer` + typed event bus. Actions: `activity/logged`, `notification/created`, `notification/read`, `score/contribute`, `score/recompute`.
-- Hooks: `useOSLife`, `useActivityFeed`, `useLifeScore`, `useNotifications`, `useModuleRegistry`.
-- Hydrates from repositories on mount; all writes go through the repo layer — no direct `localStorage` calls anywhere in `core/` or `modules/`.
+### Out of scope (explicitly not doing)
 
-## 2. Shared data models (`src/core/models/`)
+- No design system, no new visual language, no shell/nav changes beyond wiring providers.
+- No cloud/backend swap — repositories stay on the local adapter through `@/data`.
+- No AI Coach, no Finance/Learning/Notes/Journal/Health/Internet features.
+- No changes to Life Score categories or weights — Productivity/Discipline/Goals categories already exist.
 
-- `ids.ts` — `createId()`, branded `EntityId`.
-- `common.ts` — `Timestamped`, `Tagged`, `Priority`, `Status`, `RecurrenceRule`, `MoneyAmount { amount, currency }`.
-- `module.ts` — `ModuleId` union covering all 11 future modules.
-- `activity.ts`, `notification.ts`, `lifescore.ts` — described below.
+### Verification after implementation
 
-## 3. Module registry (`src/core/modules/`)
+- `tsgo` (typecheck) clean.
+- Manual smoke via preview: create a task with a due date → appears on `/calendar` as a deadline; complete it → activity feed shows the event and Life Score's Productivity bar moves; toggle a habit two days in a row → streak = 2, Discipline moves; edit a goal's milestone to done → Goals score moves and activity logs.
 
-- `ModuleDescriptor { id, labelKey, icon, route, contributesTo: LifeScoreCategory[] }`.
-- `registry.ts` collects descriptors from each stub module. Prepared for sidebar consumption; nav files are NOT refactored in this phase.
-
-## 4. Life Score foundation (`src/core/lifescore/`)
-
-- Categories: `productivity, learning, finance, health, discipline, goals` (0–100 each).
-- `LifeScoreContribution { moduleId, category, value, weight, at }` — any module pushes contributions.
-- `computeLifeScore(contributions, config)` — weighted average per category → weighted overall. Config centralized so weights are tunable.
-- `LifeScoreWidget` reads `useLifeScore()`. Empty contributions ⇒ score 0 (same as today). Layout unchanged.
-
-## 5. Activity tracking (`src/core/activity/`)
-
-- `ActivityEvent { id, moduleId, type, title, description?, at, meta? }`.
-- `activityRepository` (collection repo, capped to last ~500, newest-first).
-- `logActivity(event)` helper dispatches to the store and persists.
-- `RecentActivityWidget` reads `useActivityFeed()`; empty feed ⇒ existing empty placeholder renders exactly as today.
-
-## 6. Notifications (`src/core/notifications/`)
-
-- `Notification { id, kind: "reminder" | "alert" | "suggestion", moduleId?, title, body?, at, readAt?, dueAt?, actionHref? }`.
-- `notificationRepository` (collection) + `useNotifications()` with `markRead`, `dismiss`, `schedule`.
-- `"suggestion"` kind reserved for future AI Coach.
-- Topbar bell shows unread count badge only when count > 0; today count is 0, so the bell renders exactly as before.
-
-## 7. Event bus (`src/core/events/bus.ts`)
-
-- Small typed emitter (`on/off/emit`). Modules stay decoupled: e.g. `task.completed` → Life Score + Activity listen and react.
-
-## Backend-agnostic persistence
-
-- Every `core/*/repository.ts` and `modules/*/repository.ts` depends only on `CollectionRepository<T>` / `KeyValueRepository` from `src/data/repository.ts`.
-- No `localStorage`, `window`, or JSON I/O in module code. Swapping to Firebase / a REST API = writing one new adapter in `src/data/` and pointing a factory at it. No module edits.
-- A tiny `src/data/index.ts` factory (`getCollection<T>(namespace)`) is added so modules import from `@/data` rather than `@/data/local/localAdapter` directly — this is the single swap point later.
-
-## Files to create
-
-- `src/core/models/{ids,common,module,activity,notification,lifescore,index}.ts`
-- `src/core/events/bus.ts`
-- `src/core/store/{context,reducer,hooks,persistence}.tsx`
-- `src/core/modules/{descriptor,registry}.ts`
-- `src/core/activity/{repository,hooks,log}.ts`
-- `src/core/lifescore/{config,compute,hooks}.ts`
-- `src/core/notifications/{repository,hooks}.ts`
-- `src/data/index.ts` (factory over the existing local adapter)
-- `src/modules/<module>/{types,repository,module}.ts` for each of the 11 stub modules
-
-## Files to modify
-
-- `src/routes/__root.tsx` — mount `<OSLifeProvider>` inside `ProfileProvider`. Provider chain: `QueryClient → Profile → OSLife → I18n → AppShell`.
-- `src/components/dashboard/LifeScoreWidget.tsx` — read from `useLifeScore()`. Visuals and empty-state (score 0, 0% bar) preserved exactly.
-- `src/components/dashboard/PlaceholderWidgets.tsx` — `RecentActivityWidget` reads `useActivityFeed()`; empty feed keeps the existing `WidgetPlaceholder` rendering. Other widgets untouched.
-- `src/components/layout/Topbar.tsx` — bell shows unread badge only if `unread > 0`; current appearance preserved when count is 0.
-
-Nothing else in Phase 0 is touched: `AppShell`, sidebar, mobile nav, routes, profile, i18n, design tokens, `styles.css`.
-
-## How it connects to Phase 0
-
-- Reuses `data/repository.ts` + `localAdapter.ts` — no parallel storage layer.
-- Sits inside the existing provider chain — `ProfileProvider` still owns identity + theme.
-- Empty stores today ⇒ every widget renders bit-for-bit like Phase 0.
-- Future modules only need to (a) register a `ModuleDescriptor`, (b) call `logActivity` / `contributeScore` / `notify`, (c) use `getCollection<T>()` for storage. No coupling between modules.
-
-## Non-goals for Phase 1
-
-- No module UI (Tasks list, Finance ledger, etc.).
-- No AI Coach logic (slot reserved via `"suggestion"` notifications).
-- No sidebar refactor to registry (prepared, not swapped).
-- No Firebase/Cloud adapter yet — designed for it, not built.
-
-Once approved I will implement in one pass and stop.
+Awaiting approval to implement.

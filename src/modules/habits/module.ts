@@ -4,5 +4,5 @@ export const habitsModule: ModuleDescriptor = {
   labelKey: "nav.habits",
   route: "/habits",
   contributesTo: ["discipline", "health"],
-  enabled: false,
+  enabled: true,
 };

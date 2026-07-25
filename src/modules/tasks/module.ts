@@ -4,5 +4,5 @@ export const tasksModule: ModuleDescriptor = {
   labelKey: "nav.tasks",
   route: "/tasks",
   contributesTo: ["productivity", "discipline"],
-  enabled: false,
+  enabled: true,
 };

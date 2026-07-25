@@ -4,5 +4,5 @@ export const calendarModule: ModuleDescriptor = {
   labelKey: "nav.calendar",
   route: "/calendar",
   contributesTo: ["productivity"],
-  enabled: false,
+  enabled: true,
 };

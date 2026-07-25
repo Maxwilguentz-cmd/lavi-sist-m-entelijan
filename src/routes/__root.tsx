@@ -15,6 +15,10 @@ import { I18nProvider } from "../i18n";
 import { ProfileProvider, useProfile } from "../modules/profile/context";
 import { AppShell } from "../components/layout/AppShell";
 import { OSLifeProvider } from "../core/store/context";
+import { GoalsProvider } from "../modules/goals/context";
+import { HabitsProvider } from "../modules/habits/context";
+import { CalendarProvider } from "../modules/calendar/context";
+import { TasksProvider } from "../modules/tasks/context";
 
 function NotFoundComponent() {
   return (
@@ -144,7 +148,15 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <ProfileProvider>
         <OSLifeProvider>
-          <LocalizedShell />
+          <GoalsProvider>
+            <HabitsProvider>
+              <CalendarProvider>
+                <TasksProvider>
+                  <LocalizedShell />
+                </TasksProvider>
+              </CalendarProvider>
+            </HabitsProvider>
+          </GoalsProvider>
         </OSLifeProvider>
       </ProfileProvider>
     </QueryClientProvider>
