@@ -148,7 +148,15 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <ProfileProvider>
         <OSLifeProvider>
-          <LocalizedShell />
+          <GoalsProvider>
+            <HabitsProvider>
+              <CalendarProvider>
+                <TasksProvider>
+                  <LocalizedShell />
+                </TasksProvider>
+              </CalendarProvider>
+            </HabitsProvider>
+          </GoalsProvider>
         </OSLifeProvider>
       </ProfileProvider>
     </QueryClientProvider>
