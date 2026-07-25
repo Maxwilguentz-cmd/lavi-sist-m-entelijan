@@ -16,7 +16,7 @@ import {
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Sant Lavi — OSLIFE" },
+      { title: "OSLIFE" },
       {
         name: "description",
         content:

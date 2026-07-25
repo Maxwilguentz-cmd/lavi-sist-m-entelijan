@@ -87,21 +87,25 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "OSLIFE — Sistèm Pèsonèl Lavi Ou" },
+      { title: "OSLIFE" },
       {
         name: "description",
         content:
-          "OSLIFE se sistèm operasyon pèsonèl ou pou òganize travay, objektif, abitid, finans ak plis toujou nan yon sèl kote entèlijan.",
+          "Sant Lavi ou: yon gade rapid sou travay, abitid, finans, objektif ak plis toujou.",
       },
       { name: "author", content: "OSLIFE" },
-      { property: "og:title", content: "OSLIFE — Sistèm Pèsonèl Lavi Ou" },
+      { property: "og:title", content: "OSLIFE" },
       {
         property: "og:description",
         content:
-          "Yon sèl sistèm entèlijan pou òganize ak amelyore lavi w chak jou.",
+          "Sant Lavi ou: yon gade rapid sou travay, abitid, finans, objektif ak plis toujou.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "OSLIFE" },
+      { name: "twitter:description", content: "Sant Lavi ou: yon gade rapid sou travay, abitid, finans, objektif ak plis toujou." },
+      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/3ec123a3-cb94-4bbb-ac39-9aa92387dbaa/id-preview-e65907f5--969d800b-5320-4aee-bf58-2ce954c97ce6.lovable.app-1784945106891.png" },
+      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/3ec123a3-cb94-4bbb-ac39-9aa92387dbaa/id-preview-e65907f5--969d800b-5320-4aee-bf58-2ce954c97ce6.lovable.app-1784945106891.png" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
