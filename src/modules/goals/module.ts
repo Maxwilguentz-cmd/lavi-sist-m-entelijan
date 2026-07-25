@@ -4,5 +4,5 @@ export const goalsModule: ModuleDescriptor = {
   labelKey: "nav.goals",
   route: "/goals",
   contributesTo: ["goals"],
-  enabled: false,
+  enabled: true,
 };
